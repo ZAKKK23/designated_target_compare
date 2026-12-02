@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>designated_target_compare — closest cell vs random Voronoi neighbour, side by side</title>
+<link rel="stylesheet" href="assets/style.css" />
+<style>
+  main { max-width: 1500px; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--panel-line); }
+  .duo > .side + .side { border-left: 1px solid var(--panel-line); }
+  @media (max-width: 900px) { .duo { grid-template-columns: 1fr; } .duo > .side + .side { border-left: 0; border-top: 1px solid var(--panel-line); } }
+  .side-head { flex-direction: column; padding: 0.55rem 0.9rem; font-family: var(--mono); font-size: 0.82rem; color: var(--panel-text); background: var(--panel-bg); display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+  .side-head b.a { color: #f5a33b; } .side-head b.b { color: #3ec1a8; }
+  .side-head span { color: var(--panel-muted); }
+  .side .sim-canvas-wrap { aspect-ratio: 1 / 1; }
+  .side .sim-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+  .legend-a { color: #f5a33b; } .legend-b { color: #3ec1a8; }
+</style>
+</head>
+<body>
+
+<nav class="tabs">
+  <button data-view="sim" class="active">side by side</button>
+  <button data-view="about">about</button>
+</nav>
+
+<main>
+  <section id="view-sim" class="view active">
+    <h1 class="page-title">Closest cell vs random Voronoi neighbour</h1>
+    <p class="lede">Two runs from the <strong>same random layout</strong> with the same parameters, stepping on the same clock. Grey = free cells, orange / green = eaten and attached (they move by the VTP rules), red = the designated target, dashed line = the cell it is heading for.</p>
+
+    <div class="sim-frame">
+      <div class="sim-topbar">
+        <span><b>VTP &mdash; designated target, side by side</b></span>
+        <label class="targets-picker">cells N:
+          <select id="numAgents">
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="400" selected>400</option>
+            <option value="600">600</option>
+            <option value="800">800</option>
+          </select>
+        </label>
+      </div>
+      <div class="sim-status" id="statusLine">t = 0</div>
+
+      <div class="duo">
+        <div class="side">
+          <div class="side-head"><b class="a">Next cell: closest free cell</b><span id="statusA"></span></div>
+          <div class="sim-canvas-wrap"><canvas id="canvasA"></canvas></div>
+          <div class="stuck-chart">
+            <div class="stuck-chart-head"><span class="stuck-chart-title legend-a">Cells eaten (closest)</span></div>
+            <div class="stuck-chart-wrap"><canvas id="chartA"></canvas><div class="stuck-chart-tip" id="tipA"></div></div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="side-head"><b class="b">Next cell: random Voronoi neighbour</b><span id="statusB"></span></div>
+          <div class="sim-canvas-wrap"><canvas id="canvasB"></canvas></div>
+          <div class="stuck-chart">
+            <div class="stuck-chart-head"><span class="stuck-chart-title legend-b">Cells eaten (random neighbour)</span></div>
+            <div class="stuck-chart-wrap"><canvas id="chartB"></canvas><div class="stuck-chart-tip" id="tipB"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stuck-chart">
+        <div class="stuck-chart-head">
+          <span class="stuck-chart-title">Both runs: <span class="legend-a">closest</span> vs <span class="legend-b">random neighbour</span></span>
+          <span class="buttons stuck-chart-export"><button id="btnExportPng">Export PNG</button></span>
+        </div>
+        <div class="stuck-chart-wrap" style="height:180px"><canvas id="chartC"></canvas><div class="stuck-chart-tip" id="tipC"></div></div>
+      </div>
+
+      <div class="controls">
+        <div class="global-row">
+          <span class="label">Run</span>
+          <div class="ctrl">Steps / frame:
+            <input type="range" id="spfSlider" min="1" max="40" step="1" value="1" />
+            <span class="readout" id="spfVal">1</span>
+          </div>
+          <label class="ctrl">view:
+            <select id="viewSelect">
+              <option value="world" selected>whole field</option>
+              <option value="target">follow target</option>
+            </select>
+          </label>
+          <label class="ctrl"><input type="checkbox" id="headingsCb" checked /> show headings</label>
+          <div class="buttons">
+            <button id="btnPause">Pause</button>
+            <button id="btnReset" class="primary">Reset</button>
+            <button id="btnRandom">New random layout</button>
+          </div>
+        </div>
+        <div class="global-row">
+          <span class="label">Dynamics</span>
+          <div class="ctrl">&nu; (alignment):
+            <input type="range" id="nuSlider" min="0" max="8" step="0.05" value="2.5" />
+            <span class="readout" id="nuVal">2.50</span>
+          </div>
+          <div class="ctrl">Field half-width H:
+            <input type="range" id="halfSlider" min="10" max="150" step="1" value="50" />
+            <span class="readout" id="halfVal">50</span>
+          </div>
+        </div>
+        <div class="global-row">
+          <span class="label" style="color:#f2685f">Target</span>
+          <div class="ctrl">Speed:
+            <input type="range" id="tsSlider" min="0.05" max="1.5" step="0.01" value="0.5" />
+            <span class="readout" id="tsVal">0.50</span>
+          </div>
+          <div class="ctrl">Eat radius:
+            <input type="range" id="erSlider" min="0.1" max="5" step="0.05" value="1" />
+            <span class="readout" id="erVal">1.00</span>
+          </div>
+          <span class="ctrl readout wide" id="candInfo"></span>
+        </div>
+        <div class="global-row">
+          <span class="label" style="color:#f2685f">Target start</span>
+          <div class="ctrl">x:
+            <input type="range" id="sxSlider" min="-80" max="80" step="1" value="0" />
+            <span class="readout" id="sxVal">0</span>
+          </div>
+          <div class="ctrl">y:
+            <input type="range" id="sySlider" min="-80" max="80" step="1" value="0" />
+            <span class="readout" id="syVal">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-about" class="view">
+    <h1 class="page-title">designated_target_compare (Voronoi Topological Perception)</h1>
+    <p class="lede">The two designated-target rules from <a href="https://github.com/ZAKKK23/designated_target_closest">designated_target_closest</a> and <a href="https://github.com/ZAKKK23/designated_target_random_neighbor">designated_target_random_neighbor</a>, run side by side on the same layout.</p>
+    <div class="prose">
+      <h2>The field and the target</h2>
+      <p>No static targets. The cells are placed uniformly at random in [&minus;H, H]&sup2; (H = 50) and stay still while free. The designated target moves at a constant speed (0.5 per step). Any free cell within the eat radius (1) of its path is eaten and stays attached for the rest of the run. Next cell: the <strong>closest</strong> free cell (left), or <strong>one of its Voronoi neighbours at random</strong> among the free cells, usually 5 or 6 of them (right). It keeps its chosen cell until that cell is eaten.</p>
+
+      <h2>VTP rules for the attached cells</h2>
+      <p>The attached cells are the VTP agents, exactly as in <code>dynamics.m</code>. Their neighbourhoods come from the Delaunay triangulation (Voronoi diagram) of the <strong>attached cells only</strong>; free cells are not agents yet and take no part. Each step, for an attached cell:</p>
+      <ul>
+        <li><strong>Repulsion</strong> r: away from its nearest Delaunay neighbour, length s = transition(d / L), L = 1 (<code>expReciprocal</code>: 1 when touching, exactly 0 from d = L).</li>
+        <li><strong>Homing</strong> h: unit vector toward the designated target, rescaled to length 1 &minus; s.</li>
+        <li><strong>Alignment</strong> a = (1/6) &Sigma;<sub>j</sub> w(u<sub>i</sub>&middot;u<sub>j</sub>) u<sub>j</sub> over its Delaunay neighbours, w(x) = transition(acos(x) / &pi;) (<code>alignTo.m</code>).</li>
+        <li><strong>Direction</strong> U1 = (r + h + &nu; a) / (1 + &nu;), &nu; = 2.5.</li>
+        <li><strong>Speed governor</strong> U = tanh(l / L) U1, with l the distance from the cell to the boundary of its own Voronoi cell along U1 (unbounded cell &rarr; tanh = 1).</li>
+      </ul>
+
+      <h2>The graphs</h2>
+      <p>Each side has its own cells-eaten chart, and the chart under both overlays the two runs (exportable as a PNG). <code>results/eaten_vs_time.svg</code> shows 10 shared random layouts for each rule, made with <code>node tools/make_graph.js</code>:</p>
+      <p><img src="results/eaten_vs_time.svg" alt="cells eaten vs time, both rules" style="width:100%;max-width:900px" /></p>
+    </div>
+  </section>
+</main>
+
+<footer>designated_target_compare — based on designated_target · view source on <a href="https://github.com/ZAKKK23/designated_target_compare" target="_blank">GitHub</a></footer>
+
+<script src="assets/sim.js"></script>
+<script>
+/* tabs */
+const tabButtons = document.querySelectorAll("nav.tabs button"), views = document.querySelectorAll(".view");
+function showView(name) {
+  tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  views.forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+}
+tabButtons.forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+if (location.hash) showView(location.hash.replace("#", ""));
+</script>
+<script src="assets/app.js"></script>
+</body>
+</html>
